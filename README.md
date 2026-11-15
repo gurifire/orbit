@@ -31,22 +31,27 @@ fine-grained token · All repositories · Contents / Pages / Administration = Re
 
 
 ## 데이터 저장 위치
-Firebase Realtime Database `gurichecklist` 의 `/_orbit` 경로 (지원반 데이터 `sessions` 와 분리).
+Firebase 오비트 전용 프로젝트 `orbit-f48fe` 의 Realtime Database `/_orbit` 경로.
+(2026-11-15 지원반 앱 구리 관서 DB `gurichecklist` 에서 분리. 지원반 데이터와 접속 한도·용량을 나눠 쓰지 않는다.)
 - `apps/{앱}/v·u·last` : 누적 방문·누적 기기·최근 접속
 - `daily/{YYYYMMDD}/{앱}/v·u` : 일별 방문·기기
 - `live/{앱}/{기기ID}` : 60초마다 갱신되는 접속 표시
 
 DB를 옮기려면 `track.js`의 `DB`와 `index.html`의 `CONFIG.db` 두 줄만 바꾸면 모든 앱에 한 번에 적용된다.
 
-## Firebase 규칙 (gurichecklist → Realtime Database → 규칙)
-기존 규칙은 그대로 두고 `"rules": {` 안에 아래 블록만 추가:
-
+## Firebase 규칙 (orbit-f48fe → Realtime Database → 규칙)
 ```json
-"_orbit": {
-  ".read": true,
-  "apps":  { "$app": { ".write": true } },
-  "daily": { "$day": { "$app": { ".write": true } } },
-  "live":  { "$app": { ".write": true } }
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "_orbit": {
+      ".read": true,
+      "apps":  { "$app": { ".write": true } },
+      "daily": { "$day": { "$app": { ".write": true } } },
+      "live":  { "$app": { ".write": true } }
+    }
+  }
 }
 ```
 

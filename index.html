@@ -285,7 +285,7 @@ const CONFIG = {
   owner: 'gurifire',
   // 관제할 계정·조직 (첫 번째가 오비트 본체 계정). 새 조직을 만들면 여기에 추가
   owners: ['gurifire', 'lkstkd', 'ilsangtool'],
-  db: 'https://gurichecklist-default-rtdb.asia-southeast1.firebasedatabase.app/_orbit',
+  db: 'https://orbit-f48fe-default-rtdb.asia-southeast1.firebasedatabase.app/_orbit',
   trackUrl: 'https://gurifire.github.io/orbit/track.js',
   // 아래 exclude·names·assign은 config.json이 없을 때의 기본값 (실제 값은 config.json, 관리 화면에서 수정)
   exclude: ['HOME_FINANCE', 'stock', 'none', 'guri-checklist'],
@@ -525,7 +525,7 @@ async function poll() {
   } catch (e) {
     S.dbOk = false;
     S.dbErr = e.message === 'perm'
-      ? '이용자 수 DB가 읽기를 거부했습니다. Firebase(gurichecklist) → Realtime Database → 규칙에 "_orbit" 경로 허용을 추가해야 합니다. (메뉴 아래 안내)'
+      ? '이용자 수 DB가 읽기를 거부했습니다. Firebase(orbit-f48fe) → Realtime Database → 규칙에 "_orbit" 경로 허용을 추가해야 합니다. (메뉴 아래 안내)'
       : '이용자 수를 받아오지 못했습니다. 잠시 뒤 자동으로 다시 시도합니다.';
   }
   dirty = true;

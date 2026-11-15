@@ -11,7 +11,7 @@
  */
 (function () {
   try {
-    var DB = 'https://gurichecklist-default-rtdb.asia-southeast1.firebasedatabase.app/_orbit';
+    var DB = 'https://orbit-f48fe-default-rtdb.asia-southeast1.firebasedatabase.app/_orbit';
     var loc = window.location;
     if (!/\.github\.io$/.test(loc.hostname)) return; // 내 PC·미리보기에서는 집계 안 함
 
