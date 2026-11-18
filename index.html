@@ -281,7 +281,7 @@ footer{max-width:1280px;margin:0 auto;padding:0 16px 24px;font-size:12px;color:v
 <script>
 // ===== 설정(CONFIG) =====
 const CONFIG = {
-  version: '1.4.2', updated: '2026-11-14', org: '구리소방서 · gurifire',
+  version: '1.4.3', updated: '2026-11-18', org: '구리소방서 · gurifire',
   owner: 'gurifire',
   // 관제할 계정·조직 (첫 번째가 오비트 본체 계정). 새 조직을 만들면 여기에 추가
   owners: ['gurifire', 'lkstkd', 'ilsangtool'],
@@ -304,7 +304,11 @@ const CONFIG = {
   ],
   assign: { '-app': 'response', 'guri-apart': 'response', 'fire-construction': 'prevent', 'lkstkd': 'life' },
   // 다른 계정·조직으로 옮긴 앱의 실제 주소 (config.json의 links가 있으면 함께 적용)
-  links: { 'lkstkd': { page: 'https://lkstkd.github.io/lkstkd/', repo: 'https://github.com/lkstkd/lkstkd' } },
+  // 저장소 목록을 못 받아도 주소가 틀리지 않도록 다른 계정·조직 앱의 주소를 고정
+  links: {
+    'lkstkd': { page: 'https://lkstkd.github.io/lkstkd/', repo: 'https://github.com/lkstkd/lkstkd' },
+    'tools': { page: 'https://ilsangtool.github.io/tools/', repo: 'https://github.com/ilsangtool/tools' }
+  },
   // 내부 앱(폴더 앱) 가지를 표시하지 않을 저장소 이름
   subOff: [],
   pollSec: 20, liveSec: 150, repoCacheMin: 10, chartDays: 14
@@ -354,6 +358,7 @@ let S = {
   pings: [],
   installed: {},                        // {app: true/false} 페이지 확인 결과
   allRepos: store.get('allRepos', null), // Pages 여부와 상관없는 전체 공개 저장소
+  ownerMap: store.get('ownerMap', {}),  // {저장소: 계정} 목록 조회가 실패해도 주소 계산에 사용
   subs: store.get('subs', {})           // {저장소: {pushed, list:[폴더]}} 내부 앱 목록
 };
 
@@ -363,7 +368,7 @@ const HARD_EXCLUDE = ['orbit', ...CONFIG.owners.map(o => `${o}.github.io`)];
 let SET = { exclude: CONFIG.exclude.slice(), assign: { ...CONFIG.assign }, names: { ...CONFIG.names }, links: { ...CONFIG.links }, categories: CONFIG.categories.map(c => ({ ...c })) };
 const CAT_MAX = 8;
 const validCats = a => Array.isArray(a) && a.length ? a.filter(c => c && typeof c.key === 'string' && /^[a-z0-9_-]{1,24}$/.test(c.key) && c.key !== 'etc' && typeof c.label === 'string' && c.label.trim()).slice(0, CAT_MAX).map(c => ({ key: c.key, label: c.label.trim().slice(0, 8), match: typeof c.match === 'string' ? c.match : '' })) : null;
-const ownerOf = n => { const x = (S.allRepos || []).find(r => r.name === n); return (x && x.owner) || CONFIG.owner; };
+const ownerOf = n => { const x = (S.allRepos || []).find(r => r.name === n); return (x && x.owner) || (S.ownerMap || {})[n] || CONFIG.owner; };
 const pageOf = n => (SET.links[n] && SET.links[n].page) || `https://${ownerOf(n)}.github.io/${encodeURIComponent(n)}/`;
 const repoOf = n => (SET.links[n] && SET.links[n].repo) || `https://github.com/${ownerOf(n)}/${n}`;
 const cfgCore = d => JSON.stringify({ e: [...(d.exclude || [])].sort(), a: d.assign || {}, n: d.names || {}, c: d.categories || null });
@@ -410,11 +415,17 @@ async function loadRepos(force) {
     if (!ok.length) throw new Error(res.some(x => x.err === 'limit') ? 'limit' : 'http');
     const seen = new Set(), arr = [];
     ok.forEach(x => x.arr.forEach(y => { if (!seen.has(y.name)) { seen.add(y.name); arr.push(y); } }));
+    // 일부 계정만 실패하면 그 계정 저장소는 지난번 목록을 그대로 유지 (빠지면 앱 열기 주소가 틀어짐)
+    const failed = CONFIG.owners.filter((o, i) => !res[i].arr);
+    const keep = (S.allRepos || []).filter(r => failed.includes(r.owner) && !seen.has(r.name));
     S.allRepos = arr.filter(x => !x.fork && !x.archived && !x.private && !HARD_EXCLUDE.includes(x.name))
       .sort((a, b) => (Date.parse(b.pushed_at) || 0) - (Date.parse(a.pushed_at) || 0))
-      .map(x => ({ name: x.name, owner: (x.owner && x.owner.login) || CONFIG.owner, desc: x.description || '', pushed: Date.parse(x.pushed_at) || 0, url: x.html_url, topics: x.topics || [], pages: !!x.has_pages || (Date.now() - (PAGES_ON[x.name] || 0) < 10 * 60e3), branch: x.default_branch || 'main' }));
+      .map(x => ({ name: x.name, owner: (x.owner && x.owner.login) || CONFIG.owner, desc: x.description || '', pushed: Date.parse(x.pushed_at) || 0, url: x.html_url, topics: x.topics || [], pages: !!x.has_pages || (Date.now() - (PAGES_ON[x.name] || 0) < 10 * 60e3), branch: x.default_branch || 'main' }))
+      .concat(keep);
+    S.ownerMap = { ...(S.ownerMap || {}), ...Object.fromEntries(S.allRepos.map(r => [r.name, r.owner])) };
+    store.set('ownerMap', S.ownerMap);
     deriveRepos();
-    S.repoAt = Date.now(); S.repoErr = '';
+    S.repoAt = Date.now(); S.repoErr = failed.length ? `${failed.join(', ')} 저장소 목록을 새로 받지 못해 지난 목록을 씁니다.` : '';
     store.set('repos', S.repos); store.set('allRepos', S.allRepos); store.set('repoAt', S.repoAt);
   } catch (e) {
     S.repoErr = (e.message === 'limit' ? 'GitHub 조회 한도(시간당 60회)에 걸렸습니다. ' : '저장소 목록을 새로 받지 못했습니다. ')
@@ -448,7 +459,7 @@ function appMeta(name) {
 // ===== 내부 앱(폴더 앱) 자동 발견 =====
 // 저장소 안에 '폴더/index.html'이 2개 이상이면 내부 앱으로 보고 그 앱 위성에서 가지로 표시 (예: 일상툴 tools/date-calc/)
 // GitHub 조회는 저장소에 새 배포가 있을 때만 다시 함 → 조회 한도 부담 적음
-const SUB_SKIP = ['data', 'assets', 'asset', 'img', 'images', 'css', 'js', 'lib', 'libs', 'dist', 'build', 'node_modules', 'docs', 'test', 'tests', 'backup', 'old', 'archive', 'static', 'fonts', 'icons', 'vendor'];
+const SUB_SKIP = ['admin', 'manage', 'manager', 'private', 'data', 'assets', 'asset', 'img', 'images', 'css', 'js', 'lib', 'libs', 'dist', 'build', 'node_modules', 'docs', 'test', 'tests', 'backup', 'old', 'archive', 'static', 'fonts', 'icons', 'vendor'];
 const subKey = (n, f) => `${n}~${f}`;
 const subOff = n => (CONFIG.subOff || []).includes(n);
 async function loadSubs() {
