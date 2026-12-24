@@ -3,7 +3,7 @@
   "short_name": "앱 운영 관리",
   "start_url": "./",
   "scope": "./",
-  "display": "browser",
+  "display": "standalone",
   "background_color": "#0B1222",
   "theme_color": "#0B1222",
   "icons": [
